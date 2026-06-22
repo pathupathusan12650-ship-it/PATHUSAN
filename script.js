@@ -1,5 +1,4 @@
 const STORAGE_KEY = "saseelan-imported-images";
-const CUSTOM_ITEMS_KEY = "saseelan-custom-items";
 const imageExtensions = [
   ".jpg",
   ".jpeg",
@@ -44,24 +43,6 @@ function saveImportedImage(imageId, dataUrl) {
   } catch {
     return false;
   }
-}
-
-function removeImportedImage(imageId) {
-  const storedImages = getStoredImages();
-  delete storedImages[imageId];
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(storedImages));
-}
-
-function getCustomItems() {
-  try {
-    return JSON.parse(localStorage.getItem(CUSTOM_ITEMS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
-
-function saveCustomItems(items) {
-  localStorage.setItem(CUSTOM_ITEMS_KEY, JSON.stringify(items));
 }
 
 function showImage(frame, img, source) {
@@ -193,124 +174,7 @@ function setupImageFrame(frame) {
     openImagePicker(frame);
   });
 
-  frame.addEventListener("click", () => {
-    if (frame.classList.contains("loaded")) {
-      openImagePicker(frame);
-    }
-  });
-
   input?.addEventListener("change", () => importImage(input));
 }
 
-function createCustomItemCard(item) {
-  const article = document.createElement("article");
-  article.className = "custom-item-card";
-  article.dataset.itemId = item.id;
-
-  article.innerHTML = `
-    <button type="button" class="delete-item-button" aria-label="Delete item">×</button>
-    <div class="image-frame" data-image-slot="${item.id}">
-      <img data-image-id="${item.id}" alt="${item.title}">
-      <div class="image-placeholder">
-        <span>${item.title}</span>
-        <span class="import-hint">Choose an image from your computer</span>
-        <button type="button" class="import-button">Choose Image</button>
-      </div>
-      <input class="image-import-input" type="file" accept="image/*">
-    </div>
-    <div class="card-content">
-      <p class="card-label">${item.label || "My Item"}</p>
-      <h3>${item.title}</h3>
-      <p>${item.description}</p>
-    </div>
-  `;
-
-  article.querySelector(".delete-item-button").addEventListener("click", () => {
-    deleteCustomItem(item.id);
-  });
-
-  setupImageFrame(article.querySelector(".image-frame"));
-  return article;
-}
-
-function renderCustomItems() {
-  const grid = document.getElementById("custom-items-grid");
-  const items = getCustomItems();
-
-  grid.innerHTML = "";
-
-  if (!items.length) {
-    grid.innerHTML =
-      '<p class="empty-custom-items">Click the + button to add anything you want.</p>';
-    return;
-  }
-
-  items.forEach((item) => {
-    grid.appendChild(createCustomItemCard(item));
-  });
-}
-
-function deleteCustomItem(itemId) {
-  const items = getCustomItems().filter((item) => item.id !== itemId);
-  saveCustomItems(items);
-  removeImportedImage(itemId);
-  renderCustomItems();
-}
-
-async function addCustomItem(formData) {
-  const title = formData.get("title")?.toString().trim();
-  const description = formData.get("description")?.toString().trim();
-  const label = formData.get("label")?.toString().trim() || "My Item";
-  const imageFile = formData.get("image");
-
-  if (!title || !description) {
-    return;
-  }
-
-  const item = {
-    id: `custom-${Date.now()}`,
-    label,
-    title,
-    description,
-  };
-
-  const items = getCustomItems();
-  items.push(item);
-  saveCustomItems(items);
-
-  if (imageFile instanceof File && imageFile.size > 0) {
-    const dataUrl = await prepareImageData(imageFile);
-    saveImportedImage(item.id, dataUrl);
-  }
-
-  renderCustomItems();
-}
-
-function openAddModal() {
-  const modal = document.getElementById("add-modal");
-  modal.hidden = false;
-}
-
-function closeAddModal() {
-  const modal = document.getElementById("add-modal");
-  const form = document.getElementById("add-item-form");
-  modal.hidden = true;
-  form.reset();
-}
-
 document.querySelectorAll(".image-frame[data-image-slot]").forEach(setupImageFrame);
-
-document.getElementById("open-add-modal")?.addEventListener("click", openAddModal);
-
-document.querySelectorAll("[data-close-modal]").forEach((element) => {
-  element.addEventListener("click", closeAddModal);
-});
-
-document.getElementById("add-item-form")?.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  const form = event.currentTarget;
-  await addCustomItem(new FormData(form));
-  closeAddModal();
-});
-
-renderCustomItems();
